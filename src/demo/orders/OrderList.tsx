@@ -1,4 +1,4 @@
-import { useListContext } from "ra-core";
+import { useListContext, useUnselectAll, useTranslate, Translate } from "ra-core";
 import {
   ColumnsButton,
   DataTable,
@@ -9,12 +9,19 @@ import {
   TextInput,
   ReferenceInput,
   AutocompleteInput,
+  BulkDeleteButton,
+  SelectAllButton,
 } from "@/components/admin";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { RotateCcw, FilterX } from "lucide-react";
+import isEqual from "lodash/isEqual";
 
 import { AddressField } from "../customers/AddressField";
 import { FullNameField } from "../customers/FullNameField";
+import { BulkMarkAsDeliveredButton } from "./BulkMarkAsDeliveredButton";
+import { BulkMarkAsCancelledButton } from "./BulkMarkAsCancelledButton";
 
 const storeKeyByStatus = {
   ordered: "orders.list1",
@@ -23,11 +30,34 @@ const storeKeyByStatus = {
 };
 
 const ListActions = () => {
-  const { filterValues } = useListContext();
+  const { filterValues, setFilters, displayedFilters } = useListContext();
+  const unselectAll = useUnselectAll("orders");
+  const translate = useTranslate();
   const status =
     (filterValues.status as "ordered" | "delivered" | "cancelled") ?? "ordered";
+
+  const hasActiveFilters = !isEqual(filterValues, { status: "ordered" }) && 
+    !isEqual(filterValues, { status: "delivered" }) && 
+    !isEqual(filterValues, { status: "cancelled" });
+
+  const handleClearFilters = () => {
+    unselectAll();
+    setFilters({ status: filterValues.status || "ordered" }, displayedFilters);
+  };
+
   return (
     <div className="flex items-center gap-2">
+      {hasActiveFilters && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleClearFilters}
+          className="gap-1"
+        >
+          <FilterX className="h-4 w-4" />
+          <Translate i18nKey="ra.action.remove_all_filters">Clear Filters</Translate>
+        </Button>
+      )}
       <ColumnsButton storeKey={storeKeyByStatus[status]} />
       <ExportButton />
     </div>
@@ -62,61 +92,81 @@ export const OrderList = () => (
 const TabbedDataTable = () => {
   const listContext = useListContext();
   const { filterValues, setFilters, displayedFilters } = listContext;
+  const unselectAll = useUnselectAll("orders");
+
   const handleChange = (value: string) => () => {
+    unselectAll();
     setFilters({ ...filterValues, status: value }, displayedFilters);
   };
+
+  const currentStatus = (filterValues.status as "ordered" | "delivered" | "cancelled") ?? "ordered";
+
   return (
-    <Tabs value={filterValues.status ?? "ordered"} className="mb-4 -gap-2">
-      <TabsList className="w-full">
-        <TabsTrigger value="ordered" onClick={handleChange("ordered")}>
-          Ordered{" "}
-          <Badge variant="outline" className="hidden md:inline-flex">
-            <Count
-              filter={{
-                ...filterValues,
-                status: "ordered",
-              }}
-            />
-          </Badge>
-        </TabsTrigger>
-        <TabsTrigger value="delivered" onClick={handleChange("delivered")}>
-          Delivered
-          <Badge variant="outline" className="hidden md:inline-flex">
-            <Count
-              filter={{
-                ...filterValues,
-                status: "delivered",
-              }}
-            />
-          </Badge>
-        </TabsTrigger>
-        <TabsTrigger value="cancelled" onClick={handleChange("cancelled")}>
-          Cancelled{" "}
-          <Badge variant="outline" className="hidden md:inline-flex">
-            <Count
-              filter={{
-                ...filterValues,
-                status: "cancelled",
-              }}
-            />
-          </Badge>
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="ordered">
-        <OrdersTable storeKey={storeKeyByStatus.ordered} />
-      </TabsContent>
-      <TabsContent value="delivered">
-        <OrdersTable storeKey={storeKeyByStatus.delivered} />
-      </TabsContent>
-      <TabsContent value="cancelled">
-        <OrdersTable storeKey={storeKeyByStatus.cancelled} />
-      </TabsContent>
-    </Tabs>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <Tabs value={currentStatus} className="flex-1 -gap-2">
+          <TabsList className="w-full">
+            <TabsTrigger value="ordered" onClick={handleChange("ordered")}>
+              Ordered{" "}
+              <Badge variant="outline" className="hidden md:inline-flex">
+                <Count
+                  filter={{
+                    ...filterValues,
+                    status: "ordered",
+                  }}
+                />
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger value="delivered" onClick={handleChange("delivered")}>
+              Delivered
+              <Badge variant="outline" className="hidden md:inline-flex">
+                <Count
+                  filter={{
+                    ...filterValues,
+                    status: "delivered",
+                  }}
+                />
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger value="cancelled" onClick={handleChange("cancelled")}>
+              Cancelled{" "}
+              <Badge variant="outline" className="hidden md:inline-flex">
+                <Count
+                  filter={{
+                    ...filterValues,
+                    status: "cancelled",
+                  }}
+                />
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="ordered">
+            <OrdersTable storeKey={storeKeyByStatus.ordered} status="ordered" />
+          </TabsContent>
+          <TabsContent value="delivered">
+            <OrdersTable storeKey={storeKeyByStatus.delivered} status="delivered" />
+          </TabsContent>
+          <TabsContent value="cancelled">
+            <OrdersTable storeKey={storeKeyByStatus.cancelled} status="cancelled" />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
   );
 };
 
-const OrdersTable = ({ storeKey }: { storeKey: string }) => (
-  <DataTable storeKey={storeKey}>
+const OrdersTable = ({ storeKey, status }: { storeKey: string; status: string }) => (
+  <DataTable
+    storeKey={storeKey}
+    bulkActionButtons={
+      <>
+        <SelectAllButton />
+        {status === "ordered" && <BulkMarkAsDeliveredButton />}
+        {status !== "cancelled" && <BulkMarkAsCancelledButton />}
+        <BulkDeleteButton />
+      </>
+    }
+  >
     <DataTable.Col
       source="date"
       render={(record) => new Date(record.date).toLocaleString()}
