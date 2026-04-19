@@ -129,10 +129,18 @@ const customEnglishMessages: TranslationMessages = {
         items: "Items",
         total: "Totals",
       },
+      action: {
+        mark_as_delivered: "Mark as Delivered",
+        mark_as_cancelled: "Cancel Orders",
+      },
       notifications: {
         created: "Order created |||| %{smart_count} orders created",
         updated: "Order updated |||| %{smart_count} orders updated",
         deleted: "Order deleted |||| %{smart_count} orders deleted",
+        marked_as_delivered_success: "Order marked as delivered |||| %{smart_count} orders marked as delivered",
+        marked_as_delivered_error: "Error: Order not marked as delivered",
+        marked_as_cancelled_success: "Order cancelled |||| %{smart_count} orders cancelled",
+        marked_as_cancelled_error: "Error: Order not cancelled",
       },
     },
     invoices: {
